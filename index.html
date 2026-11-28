@@ -1,0 +1,765 @@
+
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>網頁設計及開發方案 · Canvas 互動展示</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: #ffffff;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    canvas {
+      touch-action: manipulation;
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 bg-white">
+
+  <!-- 頂部導覽列 -->
+  <div class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-3 mb-4 px-2">
+    <div class="flex items-center gap-3">
+      <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-rose-500 text-white font-black shadow-md">✦</span>
+      <div>
+        <h1 class="text-lg sm:text-xl font-black tracking-wide text-slate-900">網頁設計及開發方案</h1>
+        <p class="text-xs text-slate-500 font-medium">白色簡潔版 · 星星 / 心心翻頁互動 · 設計費另計 · 交期需議</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnPage1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm transition hover:bg-indigo-700 cursor-pointer">
+        1. 方案價目總表 & 系統修復
+      </button>
+      <button id="btnPage2" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200 transition hover:bg-slate-200 cursor-pointer">
+        ♥ 下一頁：各版本包咩功能？
+      </button>
+    </div>
+  </div>
+
+  <!-- 主 Canvas 容器（純白底 + 柔和陰影與細邊框） -->
+  <div class="w-full max-w-6xl rounded-3xl overflow-hidden shadow-xl border border-slate-200 bg-white relative">
+    <canvas id="mainCanvas" width="1160" height="780" class="w-full h-auto"></canvas>
+  </div>
+
+  <!-- 底部說明 -->
+  <div class="w-full max-w-6xl mt-3.5 px-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+    <div>💡 提示：可直接點擊 Canvas 內的 <span class="text-amber-600 font-bold">★ 星星</span>、<span class="text-rose-600 font-bold">♥ 心心</span> 按鈕切換頁面，或點擊第二頁的版本卡片查看詳情。</div>
+    <div class="text-amber-700 font-bold bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">*設計費另計 · 交期需議*</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const btnPage1 = document.getElementById('btnPage1');
+    const btnPage2 = document.getElementById('btnPage2');
+
+    // 狀態管理
+    let currentPage = 1; // 1 = 方案總表與系統總覽, 2 = 各版本詳細包咩功能
+    let selectedTierIndex = 1; // 預設選中進階版
+    let hoveredArea = null;
+    let pulseTime = 0;
+    let floatingHearts = [];
+    let hitAreas = [];
+
+    // 方案總表與詳細功能資料
+    const tiers = [
+      {
+        name: '基本版',
+        price: '$3,000 - $5,000',
+        fitFor: '想要個乾淨企理嘅公司網，有介紹、有聯絡方法就夠',
+        badge: '入門公司網',
+        accent: '#0284c7',     // Sky 600
+        softBg: '#f0f9ff',     // Sky 50
+        border: '#bae6fd',     // Sky 200
+        includesPrefix: '基本版 包咩？',
+        features: [
+          '5-8 頁網站 (首頁、服務、關於、聯絡等)',
+          'Responsive Web App - 電腦、手機自動切換',
+          '基本 SEO 設定',
+          'WhatsApp / 電話掣、聯絡 Form',
+          '幫你接駁 Google Analytics、Google Search Console、同設定 Tag，起好已經睇到有幾多人入嚟'
+        ]
+      },
+      {
+        name: '進階版',
+        price: '$5,000 - $12,000',
+        fitFor: '想要個網幫你接到單，有報價、有預約、有 SEO',
+        badge: '接單必備推薦',
+        accent: '#7c3aed',     // Violet 600
+        softBg: '#f5f3ff',     // Violet 50
+        border: '#ddd6fe',     // Violet 200
+        includesPrefix: '進階版 包晒基本版，再加：',
+        features: [
+          'PWA - 可以 Add to Home Screen，好似 App 咁用，唔使上 App Store',
+          '拖相報價 / 預約系統 (好似 iPEST 嗰個咁)',
+          'SEO 內容優化，Google 容易搵到你',
+          '通知及資料庫 - 有人查詢即刻 WhatsApp / Email 通知你',
+          '報表及分析圖 - 睇到邊個 Page 最多人睇、邊度嚟嘅客最多',
+          '技術支援 - 交收後 1 個月內，細執免費'
+        ]
+      },
+      {
+        name: '完整系統版',
+        price: '$30,000 起',
+        fitFor: '想要成個生意都喺網上面運作，有會員、有交易、有後台',
+        badge: '全自動化系統',
+        accent: '#059669',     // Emerald 600
+        softBg: '#ecfdf5',     // Emerald 50
+        border: '#a7f3d0',     // Emerald 200
+        includesPrefix: '完整系統版 包晒進階版，再加：',
+        features: [
+          'Single Sign-On (SSO) - Google / Facebook 一鍵登入',
+          '會員與交易功能 - 開戶、買嘢、俾錢、訂單紀錄',
+          'Audit - 邊個登入過、改過咩，全部有 Record',
+          '後台管理系統 - 自己改價錢、改內容，唔使搵返我',
+          '完整報表及分析圖'
+        ]
+      }
+    ];
+
+    // 網頁設計及開發系統核心能力
+    const devCapabilities = [
+      'Responsive web app',
+      'SEO',
+      'PWA',
+      'Single sign on',
+      'Audit',
+      '會員與交易功能',
+      '通知及資料庫',
+      '技術支援',
+      '報表及分析圖',
+      'Google Analytics / Search Console / Tag'
+    ];
+
+    // 舊網站修改與修復
+    const legacyServices = [
+      '既有網站接手',
+      '程式修改及修復異常',
+      '功能新增與擴充'
+    ];
+
+    function switchPage(pageNum) {
+      currentPage = pageNum;
+      spawnFloatingHeart(990, 705, pageNum === 2 ? '#e11d48' : '#d97706');
+      updateNavButtons();
+    }
+
+    function updateNavButtons() {
+      if (currentPage === 1) {
+        btnPage1.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm transition hover:bg-indigo-700 cursor-pointer';
+        btnPage2.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200 transition hover:bg-slate-200 cursor-pointer';
+      } else {
+        btnPage1.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200 transition hover:bg-slate-200 cursor-pointer';
+        btnPage2.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white shadow-sm transition hover:bg-rose-700 cursor-pointer';
+      }
+    }
+
+    btnPage1.addEventListener('click', () => switchPage(1));
+    btnPage2.addEventListener('click', () => switchPage(2));
+
+    function spawnFloatingHeart(x, y, color) {
+      for (let i = 0; i < 8; i++) {
+        floatingHearts.push({
+          x: x + (Math.random() - 0.5) * 30,
+          y: y + (Math.random() - 0.5) * 20,
+          vx: (Math.random() - 0.5) * 2.5,
+          vy: -1.5 - Math.random() * 2.5,
+          alpha: 1,
+          size: 10 + Math.random() * 8,
+          color
+        });
+      }
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawStar(cx, cy, spikes, outerRadius, innerRadius, fillStyle, strokeStyle) {
+      let rot = Math.PI / 2 * 3;
+      let x = cx;
+      let y = cy;
+      const step = Math.PI / spikes;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - outerRadius);
+      for (let i = 0; i < spikes; i++) {
+        x = cx + Math.cos(rot) * outerRadius;
+        y = cy + Math.sin(rot) * outerRadius;
+        ctx.lineTo(x, y);
+        rot += step;
+
+        x = cx + Math.cos(rot) * innerRadius;
+        y = cy + Math.sin(rot) * innerRadius;
+        ctx.lineTo(x, y);
+        rot += step;
+      }
+      ctx.lineTo(cx, cy - outerRadius);
+      ctx.closePath();
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+    }
+
+    function drawHeart(cx, cy, size, fillStyle, strokeStyle) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(size / 24, size / 24);
+      ctx.beginPath();
+      ctx.moveTo(0, 7);
+      ctx.bezierCurveTo(0, 2, -8, -4, -12, 2);
+      ctx.bezierCurveTo(-16, 8, -10, 15, 0, 22);
+      ctx.bezierCurveTo(10, 15, 16, 8, 12, 2);
+      ctx.bezierCurveTo(8, -4, 0, 2, 0, 7);
+      ctx.closePath();
+      ctx.translate(0, -11);
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 自動換行文字繪製輔助
+    function drawWrappedText(text, x, y, maxWidth, lineHeight) {
+      let line = '';
+      let currentY = y;
+      for (let i = 0; i < text.length; i++) {
+        const testLine = line + text[i];
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && i > 0) {
+          ctx.fillText(line, x, currentY);
+          line = text[i];
+          currentY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, currentY);
+      return currentY + lineHeight;
+    }
+
+    // 星星 / 心心翻頁按鈕
+    function drawNextPageButton(mode) {
+      const x = 805;
+      const y = 682;
+      const w = 315;
+      const h = 66;
+      const scale = hoveredArea && hoveredArea.id === 'nextPageBtn' ? 1.025 : 1;
+
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+
+      // 按鈕陰影
+      ctx.shadowColor = mode === 'star' ? 'rgba(245, 158, 11, 0.28)' : 'rgba(225, 29, 72, 0.28)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 5;
+
+      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+      if (mode === 'star') {
+        grad.addColorStop(0, '#f59e0b');
+        grad.addColorStop(1, '#ea580c');
+      } else {
+        grad.addColorStop(0, '#e11d48');
+        grad.addColorStop(1, '#7c3aed');
+      }
+
+      roundRect(x, y, w, h, 18);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      const bob = Math.sin(pulseTime * 5) * 2.5;
+      if (mode === 'star') {
+        drawStar(x + 36, y + h / 2 + bob, 5, 18, 8.5, '#fef08a', '#ffffff');
+      } else {
+        drawHeart(x + 36, y + h / 2 + bob, 24, '#ffe4e6', '#ffffff');
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 17px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(mode === 'star' ? '下一頁：睇各版本包咩功能' : '上一頁：方案價目總表', x + 64, y + 29);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = '12.5px "Noto Sans TC", sans-serif';
+      ctx.fillText(mode === 'star' ? '撳星星掣睇基本/進階/完整版詳情 →' : '撳心心掣返去方案總表 ←', x + 64, y + 49);
+
+      ctx.restore();
+
+      hitAreas.push({
+        id: 'nextPageBtn',
+        x, y, w, h,
+        action: () => switchPage(mode === 'star' ? 2 : 1)
+      });
+    }
+
+    // 第 1 頁：方案｜價錢｜啱咩客 對照表 + 網頁設計及開發系統 + 舊網站修改與修復
+    function drawPage1() {
+      // 頂部標題與「*設計費另計 · 交期需議*」膠囊標籤
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 28px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('網頁設計及開發方案 · 價目總覽', 40, 52);
+
+      // *設計費另計 · 交期需議* 醒目徽章
+      roundRect(450, 26, 224, 34, 17);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      ctx.font = 'bold 14px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('*設計費另計 · 交期需議*', 562, 48);
+
+      // 右上角頁碼與星星裝飾
+      drawStar(1095, 44, 5, 20, 9, '#f59e0b', '#fef3c7');
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('PAGE 01 / 02', 1064, 48);
+
+      // ==========================================
+      // 區塊一：方案 / 價錢 / 啱咩客 表格卡片
+      // ==========================================
+      const tblX = 40, tblY = 78, tblW = 1080, tblH = 262;
+      roundRect(tblX, tblY, tblW, tblH, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 表頭列
+      roundRect(tblX, tblY, tblW, 48, 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      // 補齊表頭下方直角
+      ctx.fillRect(tblX, tblY + 28, tblW, 20);
+
+      ctx.beginPath();
+      ctx.moveTo(tblX, tblY + 48);
+      ctx.lineTo(tblX + tblW, tblY + 48);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 14px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('方案', tblX + 28, tblY + 30);
+      ctx.fillText('價錢', tblX + 235, tblY + 30);
+      ctx.fillText('啱咩客', tblX + 475, tblY + 30);
+      ctx.textAlign = 'right';
+      ctx.fillText('點擊查看詳情', tblX + tblW - 28, tblY + 30);
+
+      // 三列方案內容
+      const rowH = 71;
+      tiers.forEach((tier, idx) => {
+        const ry = tblY + 48 + idx * rowH;
+
+        if (idx > 0) {
+          ctx.beginPath();
+          ctx.moveTo(tblX + 20, ry);
+          ctx.lineTo(tblX + tblW - 20, ry);
+          ctx.strokeStyle = '#f1f5f9';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        // Hover 高亮
+        if (hoveredArea && hoveredArea.id === `rowTier-${idx}`) {
+          ctx.fillStyle = tier.softBg;
+          ctx.fillRect(tblX + 2, ry + 1, tblW - 4, rowH - 2);
+        }
+
+        // 方案名稱 + 標籤
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 18px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.name, tblX + 28, ry + 32);
+
+        roundRect(tblX + 28, ry + 40, 86, 20, 6);
+        ctx.fillStyle = tier.softBg;
+        ctx.fill();
+        ctx.fillStyle = tier.accent;
+        ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.badge, tblX + 35, ry + 54);
+
+        // 價錢
+        ctx.fillStyle = tier.accent;
+        ctx.font = '900 19px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.price, tblX + 235, ry + 42);
+
+        // 啱咩客
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 15px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.fitFor, tblX + 475, ry + 42);
+
+        // 右側小箭頭提示
+        ctx.fillStyle = tier.accent;
+        ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('睇包咩功能 →', tblX + tblW - 28, ry + 42);
+
+        hitAreas.push({
+          id: `rowTier-${idx}`,
+          x: tblX, y: ry, w: tblW, h: rowH,
+          action: () => {
+            selectedTierIndex = idx;
+            switchPage(2);
+          }
+        });
+      });
+
+      // ==========================================
+      // 區塊二：左下（網頁設計及開發系統能力） & 右下（舊網站修改與修復）
+      // ==========================================
+      const sysX = 40, sysY = 360, sysW = 665, sysH = 302;
+      roundRect(sysX, sysY, sysW, sysH, 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#4f46e5';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.fillText('SYSTEM CAPABILITIES', sysX + 24, sysY + 28);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 20px "Noto Sans TC", sans-serif';
+      ctx.fillText('網頁設計及開發系統（涵蓋技術與功能）', sysX + 24, sysY + 54);
+
+      // 2 欄 x 5 列膠囊標籤
+      const capCols = 2;
+      const capGapX = 14;
+      const capGapY = 10;
+      const capW = (sysW - 48 - capGapX) / capCols;
+      const capH = 36;
+      const capStartY = sysY + 72;
+
+      devCapabilities.forEach((cap, i) => {
+        const col = i % capCols;
+        const row = Math.floor(i / capCols);
+        const cx = sysX + 24 + col * (capW + capGapX);
+        const cy = capStartY + row * (capH + capGapY);
+
+        roundRect(cx, cy, capW, capH, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx + 16, cy + capH / 2, 4, 0, Math.PI * 2);
+        ctx.fillStyle = i % 3 === 0 ? '#0284c7' : i % 3 === 1 ? '#7c3aed' : '#059669';
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+        ctx.fillText(cap, cx + 28, cy + 23);
+      });
+
+      // 右下：舊網站修改與修復
+      const legX = 725, legY = 360, legW = 395, legH = 302;
+      roundRect(legX, legY, legW, legH, 20);
+      ctx.fillStyle = '#fff1f2';
+      ctx.fill();
+      ctx.strokeStyle = '#fecdd3';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e11d48';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.fillText('LEGACY MAINTENANCE & FIX', legX + 24, legY + 28);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 20px "Noto Sans TC", sans-serif';
+      ctx.fillText('舊網站修改與修復', legX + 24, legY + 54);
+
+      legacyServices.forEach((srv, i) => {
+        const sy = legY + 72 + i * 54;
+        roundRect(legX + 24, sy, legW - 48, 44, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#fda4af';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        drawHeart(legX + 44, sy + 22, 14, '#e11d48');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 15px "Noto Sans TC", sans-serif';
+        ctx.fillText(srv, legX + 64, sy + 27);
+      });
+
+      // 底部備註條
+      ctx.fillStyle = '#9f1239';
+      ctx.font = 'bold 12.5px "Noto Sans TC", sans-serif';
+      ctx.fillText('※ 支援救亡接手、修 Bug 及加新功能（設計費另計 · 交期需議）', legX + 24, legY + 276);
+
+      // 底部左側說明列
+      roundRect(40, 682, 745, 66, 18);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 14.5px "Noto Sans TC", sans-serif';
+      ctx.fillText('想知「基本版」、「進階版」、「完整系統版」具體包咩功能？', 60, 709);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '13px "Noto Sans TC", sans-serif';
+      ctx.fillText('可直接點擊上方任何一個方案列，或者點擊右邊星星按鈕進入下一頁查看完整清單。', 60, 731);
+
+      drawNextPageButton('star');
+    }
+
+    // 第 2 頁：基本版 / 進階版 / 完整系統版 詳細包咩功能
+    function drawPage2() {
+      // 標題區
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 28px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('各版本詳細內容 · 到底包咩功能？', 40, 52);
+
+      // *設計費另計 · 交期需議* 醒目徽章
+      roundRect(485, 26, 224, 34, 17);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      ctx.font = 'bold 14px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('*設計費另計 · 交期需議*', 597, 48);
+
+      drawHeart(1095, 44, 22, '#e11d48', '#ffe4e6');
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('PAGE 02 / 02', 1064, 48);
+
+      // 3 張直立方案卡片
+      const cardW = 346;
+      const cardGap = 21;
+      const cardY = 78;
+      const cardH = 584;
+
+      tiers.forEach((tier, idx) => {
+        const cx = 40 + idx * (cardW + cardGap);
+        const isSelected = selectedTierIndex === idx;
+
+        roundRect(cx, cardY, cardW, cardH, 22);
+        ctx.fillStyle = isSelected ? tier.softBg : '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+        ctx.strokeStyle = isSelected ? tier.accent : '#cbd5e1';
+        ctx.stroke();
+
+        // 頂部標籤
+        roundRect(cx + 20, cardY + 18, 108, 24, 8);
+        ctx.fillStyle = isSelected ? '#ffffff' : tier.softBg;
+        ctx.fill();
+        ctx.strokeStyle = tier.border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = tier.accent;
+        ctx.font = 'bold 11.5px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(tier.badge, cx + 28, cardY + 34);
+
+        if (isSelected) {
+          drawStar(cx + cardW - 28, cardY + 30, 5, 11, 5, tier.accent);
+        }
+
+        // 方案名稱 & 價錢
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 23px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.name, cx + 20, cardY + 72);
+
+        ctx.fillStyle = tier.accent;
+        ctx.font = '900 24px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.price, cx + 20, cardY + 104);
+
+        // 啱咩客摘要盒
+        roundRect(cx + 18, cardY + 116, cardW - 36, 52, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = tier.border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+        drawWrappedText(`啱咩客：${tier.fitFor}`, cx + 28, cardY + 136, cardW - 56, 18);
+
+        // 「包咩？」小標題
+        ctx.fillStyle = tier.accent;
+        ctx.font = '900 14.5px "Noto Sans TC", sans-serif';
+        ctx.fillText(tier.includesPrefix, cx + 20, cardY + 194);
+
+        // 詳細功能清單（支援自動換行）
+        let listY = cardY + 220;
+        tier.features.forEach((feat) => {
+          // 圓點
+          ctx.beginPath();
+          ctx.arc(cx + 26, listY - 4, 4, 0, Math.PI * 2);
+          ctx.fillStyle = tier.accent;
+          ctx.fill();
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = '500 13.2px "Noto Sans TC", sans-serif';
+          const nextY = drawWrappedText(feat, cx + 38, listY, cardW - 56, 19);
+          listY = nextY + 8;
+        });
+
+        // 卡片底部備註
+        ctx.fillStyle = '#b45309';
+        ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+        ctx.fillText('*設計費另計 · 交期需議*', cx + 20, cardY + cardH - 18);
+
+        hitAreas.push({
+          id: `tierCard-${idx}`,
+          x: cx, y: cardY, w: cardW, h: cardH,
+          action: () => {
+            selectedTierIndex = idx;
+            spawnFloatingHeart(cx + cardW / 2, cardY + 60, tier.accent);
+          }
+        });
+      });
+
+      // 底部左側選中方案提示
+      const sel = tiers[selectedTierIndex];
+      roundRect(40, 682, 745, 66, 18);
+      ctx.fillStyle = sel.softBg;
+      ctx.fill();
+      ctx.strokeStyle = sel.accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = sel.accent;
+      ctx.font = '900 15.5px "Noto Sans TC", sans-serif';
+      ctx.fillText(`目前點選：${sel.name}（${sel.price}）`, 60, 709);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+      ctx.fillText(`適合對象：${sel.fitFor}（*設計費另計 · 交期需議*）`, 60, 731);
+
+      drawNextPageButton('heart');
+    }
+
+    function getCanvasPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: (clientX - rect.left) * scaleX,
+        y: (clientY - rect.top) * scaleY
+      };
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pos = getCanvasPos(e);
+      hoveredArea = null;
+      for (let i = hitAreas.length - 1; i >= 0; i--) {
+        const area = hitAreas[i];
+        if (pos.x >= area.x && pos.x <= area.x + area.w && pos.y >= area.y && pos.y <= area.y + area.h) {
+          hoveredArea = area;
+          break;
+        }
+      }
+      canvas.style.cursor = hoveredArea ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const pos = getCanvasPos(e);
+      for (let i = hitAreas.length - 1; i >= 0; i--) {
+        const area = hitAreas[i];
+        if (pos.x >= area.x && pos.x <= area.x + area.w && pos.y >= area.y && pos.y <= area.y + area.h) {
+          area.action();
+          break;
+        }
+      }
+    });
+
+    function updateAndDrawParticles() {
+      for (let i = floatingHearts.length - 1; i >= 0; i--) {
+        const p = floatingHearts[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.022;
+        if (p.alpha <= 0) {
+          floatingHearts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        drawHeart(p.x, p.y, p.size, p.color);
+        ctx.restore();
+      }
+    }
+
+    function renderLoop() {
+      pulseTime += 0.02;
+      hitAreas = [];
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 純白背景底
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (currentPage === 1) {
+        drawPage1();
+      } else {
+        drawPage2();
+      }
+
+      updateAndDrawParticles();
+      requestAnimationFrame(renderLoop);
+    }
+
+    renderLoop();
+  </script>
+</body>
+</html>
+```
